@@ -14,8 +14,8 @@ import { analyze } from '../src/lib/rain.ts';
 
 const us = stations.find(station => station.sourceId === 'USW00094728')!;
 const nl = stations.find(station => station.sourceId === '260')!;
-const monthly = (values: [number, string][], month = '202402', element = 'PRCP') =>
-  us.sourceId + month + element + Array.from({length:31}, (_, i) => {
+const monthly = (values: [number, string][], month = '202402', element = 'PRCP', stationId = us.sourceId) =>
+  stationId + month + element + Array.from({length:31}, (_, i) => {
     const [value, flags] = values[i] ?? [-9999, '   '];
     return String(value).padStart(5) + flags;
   }).join('');
@@ -28,6 +28,18 @@ test('GHCN preserves tenths, traces, missing values and raw flags without accept
   assert.deepEqual(rows.slice(0,7).map(row=>usableRow(row,'ghcn')), [true,true,false,false,false,true,true]);
   assert.equal(usableRow(['2024-01-01',0,8],'ghcn'),false);
   assert.throws(()=>parseGHCN(monthly([[1,'T W']]),us.sourceId));
+});
+
+test('GHCN parses Madrid’s documented 24-hour measurement flag without changing quality eligibility', () => {
+  const stationId='SP000003195';
+  const values=Array.from({length:21},():[number,string]=>[-9999,'   ']);
+  // Madrid Retiro, 2026-11-21: 0 mm, measurement G, no quality flag, source 2.
+  values[20]=[0,'G 2'];
+  const row=parseGHCN(monthly(values,'202611','PRCP',stationId),stationId)[20];
+  assert.deepEqual(row,['2026-11-21',0,0,'G 2']);
+  assert.equal(usableRow(row,'ghcn'),false);
+  values[20]=[0,'? 2'];
+  assert.throws(()=>parseGHCN(monthly(values,'202611','PRCP',stationId),stationId),/Unknown precipitation value or flags/);
 });
 
 test('GHCN rejects malformed stations, dates, flags, duplicates and impossible days, and ignores other elements', () => {
