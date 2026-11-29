@@ -22,7 +22,7 @@ export function parseGHCN(text: string, stationId: string): Row[] {
     for (let day = 1; day <= 31; day++) {
       const cell = line.slice(21 + (day - 1) * 8, 21 + day * 8);
       const raw = cell.slice(0, 5).trim(), flags = cell.slice(5);
-      if (!/^(?:-9999|\d+)$/.test(raw) || !/^[ BDHKLOPTW][ DGIKLMNORSTWXZ][ 01267AaBbCDdEFfGHIKMmNQRrSsTUuWXZz]$/.test(flags)) {
+      if (!/^(?:-9999|\d+)$/.test(raw) || !/^[ BDGHKLOPTW][ DGIKLMNORSTWXZ][ 01267AaBbCDdEFfGHIKMmNQRrSsTUuWXZz]$/.test(flags)) {
         throw new Error('GHCN: Unknown precipitation value or flags.');
       }
       const rain = raw === '-9999' ? null : Number(raw) / 10;
