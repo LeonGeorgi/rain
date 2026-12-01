@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "test": "node --test tests/*.test.*",
+    "data:download": "node scripts/data-release.ts download",
+    "data:publish": "node scripts/data-release.ts publish",
     "data:update": "node scripts/update-data.ts",
     "data:validate": "node scripts/validate-data.ts",
     "data:coverage": "node scripts/report-coverage.ts"
