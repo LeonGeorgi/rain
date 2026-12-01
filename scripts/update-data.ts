@@ -116,7 +116,7 @@ export async function updateData({
   if (!pending.size && previousManifest && JSON.stringify({ ...manifest, updatedAt: previousManifest.updatedAt }) === JSON.stringify(previousManifest)) return { ...manifest, updatedAt: previousManifest.updatedAt };
 
   // Nothing is written until every station has passed validation. The manifest
-  // is published last; the workflow commits only after this command succeeds.
+  // is written last; the workflow uploads a snapshot only after validation.
   for (const [name, data] of pending) {
     await mkdir(resolve(directory, data.stationId), { recursive: true });
     const path = resolve(directory, name);

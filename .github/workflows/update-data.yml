@@ -23,17 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
-      changed: ${{ steps.commit.outputs.changed }}
+      changed: ${{ steps.publish.outputs.changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - name: Download published weather snapshot
+        run: pnpm data:download
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Fetch and validate JMA, DWD, NOAA and KNMI measurements
         env:
           REFRESH_HISTORY: ${{ inputs.refresh_history || false }}
@@ -56,20 +61,12 @@ jobs:
       - run: pnpm data:validate
       - name: Summarize station coverage
         run: pnpm data:coverage >> "$GITHUB_STEP_SUMMARY"
-      - name: Save the validated data in Git
-        id: commit
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/data
-          if ! git diff --cached --quiet; then
-            git commit -m 'Update published weather measurements'
-            git push origin HEAD
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Publish validated weather snapshot
+        id: publish
+        run: pnpm data:publish
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-  # GITHUB_TOKEN commits do not trigger another push workflow. Invoke the
-  # deployment explicitly; it builds the latest main after the data push.
   deploy:
     if: needs.update.outputs.changed == 'true'
     permissions:
