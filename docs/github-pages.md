@@ -1,87 +1,80 @@
 # GitHub Actions und GitHub Pages
 
-Die Website wird aus dem privaten Repository `LeonGeorgi/rain` über GitHub Pages veröffentlicht. Repository-Sichtbarkeit und Website-Sichtbarkeit sind getrennt: Eine gewöhnliche Pages-Website ist öffentlich erreichbar.
+Die Website wird aus `LeonGeorgi/rain` über GitHub Pages veröffentlicht. Quellcode liegt in Git; Messdaten liegen als ZIP-Anhänge im [Release `weather-data`](https://github.com/LeonGeorgi/rain/releases/tag/weather-data).
 
 ## Workflows
 
 | Datei | Auslöser | Aufgabe |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull Requests und Pushes auf andere Branches | Installation, Typprüfung, ESLint, Tests, Datenvalidierung und Produktionsbuild |
-| `.github/workflows/pages.yml` | Push auf `main`, manueller Start oder Aufruf durch Datenworkflow | Website prüfen, bauen und veröffentlichen |
-| `.github/workflows/update-data.yml` | 00:23 und 12:23 UTC sowie manueller Start | Messwerte abrufen, validieren, committen und den Pages-Workflow aufrufen |
+| `.github/workflows/ci.yml` | Pull Requests und Pushes auf andere Branches | Code prüfen, Snapshot laden, Messdateien validieren und Website bauen |
+| `.github/workflows/pages.yml` | Push auf `main`, manueller Start oder Aufruf durch Datenworkflow | Snapshot laden, Website prüfen, bauen und veröffentlichen |
+| `.github/workflows/update-data.yml` | 00:23 und 12:23 UTC sowie manueller Start | Snapshot laden, Messwerte aktualisieren, validieren und bei Änderungen veröffentlichen |
 
-Der Zeitplan entspricht 09:23 und 21:23 japanischer Zeit. GitHub kann geplante Läufe verzögern. Ein fehlgeschlagener Datenimport oder Produktionsbuild bleibt in Actions sichtbar und ändert die bestehende Website nicht. Zeitpläne laufen auf dem Standardbranch.
+Der Zeitplan entspricht 09:23 und 21:23 japanischer Zeit. GitHub kann geplante Läufe verzögern. Ein fehlgeschlagener Import, Snapshot-Upload oder Website-Build ändert die bestehende Website nicht. Zeitpläne laufen auf dem Standardbranch.
 
-## Einmalige Repository-Einrichtung
+## Einrichtung und Berechtigungen
 
 - Unter **Settings → Pages → Build and deployment → Source** muss **GitHub Actions** gewählt sein.
-- GitHub Actions muss im Repository aktiviert sein. Für Pages in einem privaten Repository muss der GitHub-Tarif diese Funktion unterstützen.
-- Das Environment `github-pages` muss Deployments von `main` erlauben. Bei Schutzregeln für `main` muss der Datenworkflow seine Datencommits pushen dürfen.
-- Es sind keine eigenen API-Schlüssel, PAT-Secrets oder Zugangsdaten der Wetterdienste nötig. Der kurzlebige `GITHUB_TOKEN` erhält die im jeweiligen Workflow angegebenen Berechtigungen.
+- Das Environment `github-pages` muss Deployments von `main` erlauben.
+- Der Release `weather-data` ist mit dem geprüften bisherigen Datenstand initialisiert. Er ist als Vorabversion markiert und nicht der neueste Software-Release.
+- Der kurzlebige `GITHUB_TOKEN` benötigt zum Laden von Snapshots `contents: read`; nur der Datenjob erhält zum Hochladen und Aufräumen `contents: write`. Es gibt keine Datencommits oder Git-Pushes aus dem Workflow.
+- Eigene API-Schlüssel, PAT-Secrets oder Zugangsdaten der Wetterdienste sind nicht erforderlich.
 
 Der Pages-Workflow übernimmt den Basispfad aus `actions/configure-pages`. Das funktioniert sowohl für `/rain/` als auch für eine eigene Domain. Lokal: `pnpm build --base=/rain/` und `pnpm preview --base=/rain/`.
 
-## Datenformat und Speicherung
+## Release-Snapshots
 
-```text
-public/data/
-  stations.json
-  47662/             Tokyo
-    history.json
-    current.json
-  47759/             Kyoto
-  47772/             Osaka
-  47412/             Sapporo
-  47807/             Fukuoka
-  47936/             Naha
-  dwd-00433/         Berlin-Tempelhof
-  dwd-01975/         Hamburg-Fuhlsbüttel
-  dwd-03379/         München-Stadt
-  dwd-01420/         Frankfurt/Main
-  dwd-02667/         Köln/Bonn
-  dwd-01048/         Dresden-Klotzsche
-  ghcn-USW00094728/  New York (weitere 37 GHCN-Stationen)
-  knmi-260/          De Bilt (weitere fünf KNMI-Stationen)
-```
+Ein Snapshot enthält `stations.json` und die 112 Messdateien der 56 Stationen. Sein Name `rain-data-<SHA-256>.zip` enthält die Prüfsumme des gesamten Archivs. Feste ZIP-Zeitstempel sorgen dafür, dass identische Dateien ein identisches Archiv ergeben.
 
-Jede Stationsdatei enthält `schemaVersion`, `stationId`, `revision`, `fetchedAt`, `from`, `to`, `source` und Tageszeilen `[Datum, Niederschlag oder null, Qualitätscode]`. Bei JMA bleibt der Originalcode erhalten, beim DWD `QN_4` (fehlendes Kennzeichen als 0); die jeweiligen Regeln stehen in der Methodik. DWD-Quellen-URLs verweisen auf die tatsächlich verwendeten Archive. Bei GHCN wird zusätzlich das ursprüngliche dreistellige Mess-/Qualitäts-/Quellenflag als viertes Tupelfeld gespeichert. GHCN/KNMI verwenden interne Statuswerte 0 (fehlend/abgelehnt), 1 (verwendbarer Betrag), 2 (Spur, rechnerisch null). Diese Werte sind keine DWD- oder JMA-Codes. Die SHA-256-Revision hängt vom Stationsinhalt und Zeitraum ab. Das Manifest verweist auf die Dateien und ihre Revisionen.
+Nur vollständig hochgeladene Snapshots werden geladen. Der neue Snapshot wird zuerst hochgeladen; danach werden ältere Snapshots aufgeräumt. Der aktuelle und der vorherige vollständige Snapshot bleiben erhalten. Ein fehlgeschlagenes Aufräumen wird gemeldet und verhindert die Veröffentlichung des erfolgreichen Uploads nicht.
 
-Daten liegen dauerhaft im Standardbranch und seiner Git-Historie. Ein Actions-Cache ist keine Datenquelle. Der Browser lädt die Daten über seinen HTTP-Cache und prüft die Revisionen gegen das Manifest. Schlägt ein Refresh fehl, bleiben bereits angezeigte Daten sichtbar. „Aktualisieren“ prüft nur veröffentlichte Dateien.
+Der Download prüft Prüfsumme, Archivpfade, Datensätze und Inhaltsrevisionen in einem temporären Verzeichnis, bevor er den lokalen Stand ersetzt. Ein älterer Snapshot lässt sich auch nach Änderungen am Stationskatalog laden; CI und Veröffentlichung prüfen zusätzlich gegen den aktuellen Katalog. Bei fehlenden oder ungültigen Snapshots bricht der Ablauf ab. Ein Actions-Cache ist keine Datenquelle.
 
-JMA-Daten beginnen im Abruffenster 1876 und werden zum Jahreswechsel ergänzt. DWD-Daten beginnen beim Stationsbeginn; die abgeschlossenen Archive werden bei jedem Lauf neu gelesen. Ein noch nicht im DWD-Archiv veröffentlichtes Vorjahr bleibt aus der historischen Referenz ausgeschlossen. Aktuelle DWD-Werte aus `recent` sind vorläufig. Die Jahresgrenzen werden pro Station in japanischer beziehungsweise der jeweiligen Stationszeitzone bestimmt. Am 1. Januar darf das aktuelle Jahr noch leer sein. Die Referenzauswahl passt ihre Jahresobergrenze automatisch an.
+## Lokale Arbeit
 
-## Daten manuell aktualisieren
-
-In **Actions → Update weather data → Run workflow** auf `main` starten. Für eine vollständige historische Neuabfrage `refresh_history` aktivieren. Im Normalbetrieb werden vorhandene JMA-Historien wiederverwendet; DWD-, GHCN- und KNMI-Archive werden immer neu gelesen.
-
-Lokal:
+Zusätzlich zu Node.js und pnpm wird die [GitHub CLI](https://cli.github.com/) benötigt. Einmal mit `gh auth login` anmelden, dann nach einem frischen Checkout:
 
 ```bash
+pnpm install --frozen-lockfile
+pnpm data:download
+pnpm data:validate
+pnpm dev
+```
+
+Die Messdateien liegen lokal und im Build unter `public/data/`. Das Verzeichnis wird von Git ignoriert. Das Frontend lädt dieselben JSON-Dateien wie bisher von der Website und benötigt keinen Zugriff auf die GitHub-API.
+
+Daten lokal aktualisieren und bewusst veröffentlichen:
+
+```bash
+pnpm data:download
 pnpm data:update
 pnpm data:validate
-pnpm check
-pnpm build
-
-# Optional: alle historischen Zeiträume erneut bei JMA laden
+pnpm data:coverage
+pnpm data:publish
+# Optional: JMA-Historie vollständig neu laden
 pnpm data:update --refresh-history
 ```
 
-Der JMA-Import erfolgt in historischen Blöcken von höchstens 30 Jahren; der DWD liefert je Station ein historisches und ein aktuelles ZIP-Archiv. Alle Stationen müssen erfolgreich geprüft sein, bevor Dateien geschrieben werden. Ein Abbruch, ein falscher Stationsname, fehlende oder doppelte Tage, ein unbekanntes Zahlenformat oder ein Rückgang vollständiger Tageswerte lässt den Lauf scheitern. Fehlende Beobachtungen sind keine Nullen. Die Statistik verwendet nur vollständige Jahre nach den Qualitätsregeln des jeweiligen Anbieters. Die internationalen Archive und deren Abrufverzögerungen beschreibt [Internationale Daten](international-data.md).
+Ein bestimmter aufbewahrter Snapshot kann mit `pnpm data:download rain-data-<SHA-256>.zip` geladen werden. `pnpm data:publish` kann ihn anschließend wieder zum aktuellen Stand machen. Vor einer neuen Datenaktualisierung ohne beabsichtigte Rückkehr zunächst den neuesten Snapshot laden.
 
-## Veröffentlichung nach Datenupdates
+## Datenformat und Import
 
-Der Datenjob prüft die Dateien und schreibt nur geänderte Datensätze. Identische Inhalte behalten ihren bisherigen Abrufzeitpunkt; das Manifest bleibt ohne Inhalts- oder Metadatenänderung unverändert. Nur bei Änderungen erzeugt der Job einen Commit, pusht ihn ohne Force-Push und startet das Deployment. Änderungen auf `main` während eines Imports können deshalb einen Konflikt verursachen; dann den Workflow erneut starten. Daten werden nicht stillschweigend über fremde Änderungen geschrieben.
+Je Station gibt es `<Stationskennung>/history.json` und `current.json`; das Manifest enthält Dateipfade, Zeiträume und SHA-256-Inhaltsrevisionen. Jede Messdatei enthält `schemaVersion`, `stationId`, `revision`, `fetchedAt`, `from`, `to`, `source` und Tageszeilen `[Datum, Niederschlag oder null, Qualitätscode]`. GHCN-Zeilen bewahren zusätzlich die ursprünglichen Mess-/Qualitäts-/Quellenflags als viertes Feld.
 
-Commits mit `GITHUB_TOKEN` starten üblicherweise keinen weiteren Push-Workflow. Deshalb ruft der Datenworkflow den Pages-Workflow nach dem erfolgreichen Push ausdrücklich auf. Dieser baut den aktuellen Stand von `main`. Scheitert der Build, bleiben die Daten im Repository gesichert und die vorherige Website online. Der Pages-Workflow kann nach der Fehlerbehebung manuell erneut gestartet werden.
+Bei JMA bleibt der Originalcode erhalten, beim DWD `QN_4` (fehlendes Kennzeichen als 0). GHCN und KNMI verwenden interne Statuswerte 0 (fehlend/abgelehnt), 1 (verwendbarer Betrag), 2 (Spur, rechnerisch null). Die jeweiligen Regeln und Abrufverzögerungen stehen unter [Internationale Daten](international-data.md).
 
-Deployments werden nacheinander ausgeführt. Pull Requests werden durch CI geprüft und nicht veröffentlicht. Die verwendeten Actions sind auf vollständige Commit-SHAs festgelegt.
+Vorhandene JMA-Historien werden zum Jahreswechsel ergänzt; `--refresh-history` lädt sie vollständig neu. DWD-, GHCN- und KNMI-Archive werden bei jedem Import neu gelesen, um Korrekturen zu übernehmen. Jahresgrenzen richten sich nach der Stationszeitzone. Am 1. Januar darf das aktuelle Jahr noch leer sein.
+
+Alle Stationen müssen erfolgreich geprüft sein, bevor neue Dateien geschrieben werden. Fehlende Beobachtungen werden nicht als null Millimeter gerechnet. Ein Rückgang verwendbarer Tageswerte oder ein früherer Endtag stoppt den Import nach den vorgesehenen Wiederholungsversuchen. Bisher veröffentlichte Snapshots bleiben dabei erhalten.
+
+Identische Inhalte behalten ihre bisherigen Dateien und Abrufzeitpunkte. Ein unveränderter Snapshot wird nicht erneut hochgeladen und startet kein Deployment. Nach einem neuen Snapshot ruft der Datenworkflow den Pages-Workflow auf. Dieser baut den aktuellen Stand von `main` mit dem neuesten vollständigen Snapshot. Scheitert das Deployment, bleibt der Snapshot gesichert und die vorherige Website online; Pages kann manuell erneut gestartet werden.
+
+Deployments werden nacheinander ausgeführt. Pull Requests werden durch CI geprüft und nicht veröffentlicht. Die verwendeten Actions sind auf vollständige Commit-SHAs festgelegt. Die älteren Datenversionen in der bisherigen Git-Historie werden durch diese Umstellung nicht entfernt.
 
 ## Offizielle Dokumentation
 
+- [Release-Anhänge herunterladen](https://cli.github.com/manual/gh_release_download)
+- [Release-Anhänge hochladen](https://cli.github.com/manual/gh_release_upload)
 - [GitHub Pages mit eigenen Workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
-- [Pages-Veröffentlichungsquelle einstellen](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-- [Workflows durch andere Workflows auslösen](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow)
-- [Zeitgesteuerte Workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 [Zurück zur Projektübersicht](../README.md)
-

@@ -4,10 +4,11 @@ Eine statische React-Webseite für tägliche Niederschlagsmessungen aus 13 Länd
 
 ## Entwicklung
 
-Node.js ab 24 und pnpm 11.25.0:
+Node.js ab 24, pnpm 11.25.0 und die angemeldete [GitHub CLI](https://cli.github.com/):
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm data:download
 pnpm dev
 pnpm check
 pnpm build
@@ -38,7 +39,7 @@ Das Diagramm steht im Mittelpunkt. Der Kartendialog verwendet Base UI; Auswahlfe
 
 ## Datenimport und Veröffentlichung
 
-GitHub Actions aktualisiert alle Stationen zweimal täglich. Jeder Push auf `main` prüft, baut und veröffentlicht die Website über GitHub Pages. Pull Requests werden durch CI geprüft. [Betrieb und Workflows](docs/github-pages.md).
+GitHub Actions aktualisiert alle Stationen zweimal täglich und speichert geprüfte Datenstände als ZIP-Anhänge im [Release `weather-data`](https://github.com/LeonGeorgi/rain/releases/tag/weather-data). Der Build lädt den neuesten vollständigen Snapshot; die Messdaten werden nicht in Git eingecheckt. Jeder Push auf `main` prüft, baut und veröffentlicht die Website über GitHub Pages. Pull Requests werden durch CI geprüft. [Betrieb und Workflows](docs/github-pages.md).
 
 ```bash
 pnpm data:update
@@ -58,7 +59,7 @@ Stationskennungen, Zahlen, Qualitätscodes und Datumsfolgen werden geprüft. Feh
 
 Rückschritte werden getrennt nach `history` und `current` mit Anbieter, altem/neuem Endtag, Anzahl verwendbarer Tage und bis zu zehn verlorenen Tagen samt alten/neuen Werten und Qualitätsflags protokolliert. Für jeden abgelehnten Versuch speichert der Importer außerdem eine JSON-Diagnose mit den vollständigen alten und neuen betroffenen Datensätzen (normalisierte Tageswerte einschließlich ursprünglicher Flags, keine originalen HTTP-/ZIP-Antworten). Lokal liegen diese unter `.cache/data-update-diagnostics/<Zeitstempel>/`; `DATA_UPDATE_DIAGNOSTICS_DIR` überschreibt das Ziel. Der Update-Workflow bewahrt die Dateien auch bei einem fehlgeschlagenen Import oder später erfolgreichem Retry sieben Tage als Actions-Artefakt auf. Sie werden nicht in `public/data/` veröffentlicht oder in Git eingecheckt. Kann eine Diagnose nicht geschrieben werden, wird dies gemeldet, ohne die Schutzprüfung oder weitere Versuche zu umgehen.
 
-Alle Daten liegen unter `public/data/`, getrennt nach Station und historischem/aktuellem Zeitraum. Japanische IDs bleiben unverändert; DWD-, GHCN- und KNMI-IDs tragen die Präfixe `dwd-`, `ghcn-` beziehungsweise `knmi-`. Ein Manifest enthält Zeiträume und SHA-256-Inhaltsrevisionen. Inhaltlich identische Abrufe behalten ihre bisherigen Dateien und Zeitstempel; nur Änderungen werden neu veröffentlicht. Der Browser lädt ausschließlich diese vorbereiteten Dateien und nutzt seinen HTTP-Cache. Bei einem fehlgeschlagenen Refresh bleiben die bereits angezeigten Daten sichtbar. Es gibt keine zusätzliche Offline-Speicherung. „Aktualisieren“ prüft den veröffentlichten Stand erneut; es startet keinen Import.
+Lokal und im Website-Build liegen die Daten unter `public/data/`, getrennt nach Station und historischem/aktuellem Zeitraum. Dieses Verzeichnis wird von Git ignoriert. `pnpm data:download` lädt den neuesten Release-Snapshot und prüft seine SHA-256-Prüfsumme sowie die Messdateien, bevor es den lokalen Stand ersetzt. Für Veröffentlichungen mit `pnpm data:publish` werden nur der aktuelle und der vorherige vollständige Snapshot aufbewahrt. Japanische IDs bleiben unverändert; DWD-, GHCN- und KNMI-IDs tragen die Präfixe `dwd-`, `ghcn-` beziehungsweise `knmi-`. Ein Manifest enthält Zeiträume und SHA-256-Inhaltsrevisionen. Inhaltlich identische Abrufe behalten ihre bisherigen Dateien und Zeitstempel; nur Änderungen werden neu veröffentlicht. Der Browser lädt ausschließlich diese vorbereiteten Dateien und nutzt seinen HTTP-Cache. Bei einem fehlgeschlagenen Refresh bleiben die bereits angezeigten Daten sichtbar. Es gibt keine zusätzliche Offline-Speicherung. „Aktualisieren“ prüft den veröffentlichten Stand erneut; es startet keinen Import.
 
 Die Karten verwenden gemeinfreie [Natural-Earth-Umrisse](https://www.naturalearthdata.com/) und offizielle JMA-, DWD-, NOAA- und KNMI-Stationskoordinaten. Es werden keine externen Kartenkacheln geladen. [Geometrie und Quellen](src/assets/maps/README.md).
 
@@ -87,15 +88,16 @@ src/App.tsx                Oberfläche, Exporte und Datenladeablauf
 src/components/            Diagramm, Kartendialog und Methodik
 src/assets/maps/           Lokale Landesumrisse und Quellenangaben
 src/lib/                   Stationskatalog, Datenformat und Statistik
-src/styles/                Styles und übernommene Styles mit Lizenz
+src/styles/                Styles
 scripts/jma.ts             JMA-CSV-Adapter
 scripts/dwd.ts             DWD-Archiv- und Tageswerte-Adapter
 scripts/ghcn.ts            NOAA-Festbreitenformat mit ursprünglichen Flags
 scripts/knmi.ts            KNMI-ZIP-Archive und RH-Tageswerte
 scripts/dataset.ts         Inhaltsrevisionen und Schutz vor Datenverlust
-scripts/update-data.ts     Gemeinsamer Import und atomare Veröffentlichung
+scripts/update-data.ts     Gemeinsamer Import mit Prüfung vor dem Schreiben
+scripts/data-release.ts    Geprüfte Release-Snapshots laden und veröffentlichen
 scripts/validate-data.ts   Prüfung aller veröffentlichten Dateien
-public/data/               Messwerte und Manifest der 56 Stationen
+public/data/               Lokale Messwerte und Manifest, nicht versioniert
 tests/                     Parser, Qualität, Statistik, Jahreswechsel und Fehlerfälle
 .github/workflows/         CI, Datenimport und GitHub Pages
 ```
