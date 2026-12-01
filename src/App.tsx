@@ -5,7 +5,6 @@ import { analyze, availableYears, stationToday } from "@/lib/rain";
 import { RainChart } from "@/components/RainChart";
 import { fmt, dateLabel, comparisonColors } from "@/lib/format";
 import { countries, stations, providerNames } from "@/lib/stations";
-import type { Dataset } from "@/lib/datasets";
 import { loadStationData } from "@/lib/published-data";
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -17,13 +16,20 @@ function download(blob: Blob, name: string) {
 }
 export default function App() {
   const [stationId, setStationId] = useState("47662");
-  const [history, setHistory] = useState<Dataset | null>(null);
-  const [current, setCurrent] = useState<Dataset | null>(null);
-  const [status, setStatus] = useState("Loading Tokyo data …");
+  const [loaded, setLoaded] = useState<Awaited<
+    ReturnType<typeof loadStationData>
+  > | null>(null);
+  const activeData = loaded?.history.stationId === stationId ? loaded : null;
+  const history = activeData?.history;
+  const current = activeData?.current;
   const [error, setError] = useState("");
-  const [storageWarning, setStorageWarning] = useState(false);
   const [busy, setBusy] = useState(true);
   const [reload, setReload] = useState(0);
+  const status = busy
+    ? "Loading published station data …"
+    : activeData
+      ? `Published on ${dateLabel(activeData.updatedAt.slice(0, 10))}`
+      : "No published station data loaded";
   const [mode, setMode] = useState<"cumulative" | "gaussian">("cumulative");
   const [reference, setReference] = useState<"all" | "normal">("all");
   const [bands, setBands] = useState(["50", "90", "range"]);
@@ -57,24 +63,9 @@ export default function App() {
     async function run() {
       setBusy(true);
       setError("");
-      setHistory(null);
-      setCurrent(null);
-      setStatus("Loading published station data …");
       try {
-        const data = await loadStationData(
-          stationId,
-          abort.signal,
-          (history, current) => {
-            if (abort.signal.aborted) return;
-            if (history) setHistory(history);
-            if (current) setCurrent(current);
-          },
-        );
-        if (abort.signal.aborted) return;
-        setHistory(data.history);
-        setCurrent(data.current);
-        setStorageWarning(data.storageWarning);
-        setStatus(`Published on ${dateLabel(data.updatedAt.slice(0, 10))}`);
+        const data = await loadStationData(stationId, abort.signal);
+        if (!abort.signal.aborted) setLoaded(data);
       } catch (error) {
         if (abort.signal.aborted) return;
         setError(
@@ -82,7 +73,6 @@ export default function App() {
             ? error.message
             : "The published data could not be loaded.",
         );
-        setStatus("Last locally saved data");
       } finally {
         if (!abort.signal.aborted) setBusy(false);
       }
@@ -593,12 +583,6 @@ export default function App() {
           <div role="alert" className="notice">
             {error}
             {history ? " Previously loaded data remains available." : ""}
-          </div>
-        )}
-        {storageWarning && (
-          <div className="notice">
-            This browser does not allow persistent storage. Data is kept in
-            memory for this session only.
           </div>
         )}
         {data.hasLaterObservations && (
