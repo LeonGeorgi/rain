@@ -14,7 +14,7 @@ pnpm build
 pnpm preview
 ```
 
-Vite startet lokal auf `http://localhost:5173`; die Vorschau des Produktionsbuilds auf `http://localhost:4173`. Der statische Build liegt in `dist/`. React 19, Vite 8 und TypeScript 6 verwenden eine gemeinsame TypeScript-Konfiguration. Die Vite-Konfiguration enthält die React-/Tailwind-Plugins und den Alias `@/` für `src/`.
+Vite startet lokal auf `http://localhost:5173`; die Vorschau des Produktionsbuilds auf `http://localhost:4173`. Der statische Build liegt in `dist/`. React 19, Vite 8 und TypeScript 6 verwenden eine gemeinsame TypeScript-Konfiguration. Die Vite-Konfiguration enthält die React-Plugin und den Alias `@/` für `src/`.
 
 ## Oberfläche
 
@@ -34,7 +34,7 @@ Vite startet lokal auf `http://localhost:5173`; die Vorschau des Produktionsbuil
 - Optional drei Vergleichsjahre mit den höchsten Summen zum selben Stichtag; standardmäßig aus.
 - Messwerte per Maus oder Pfeiltasten ablesen; CSV und PNG mit Datenquellen exportieren.
 
-Das Diagramm steht im Mittelpunkt. Dialog, Tabs und Checkboxen verwenden Base UI; die Auswahlfelder bleiben nativ. Die Statistik wird im Browser berechnet; ein Anwendungsserver ist nicht erforderlich.
+Das Diagramm steht im Mittelpunkt. Der Kartendialog verwendet Base UI; Auswahlfelder und Checkboxen sind native HTML-Elemente. Die Statistik wird im Browser berechnet; ein Anwendungsserver ist nicht erforderlich.
 
 ## Datenimport und Veröffentlichung
 
@@ -84,7 +84,7 @@ Datenbasis der deutschen Auswertungen: Deutscher Wetterdienst, Climate Data Cent
 
 ```text
 src/App.tsx                Oberfläche, Diagramm und Datenladeablauf
-src/components/            Kartendialog, Methodik, Base-UI-Tabs und Checkbox
+src/components/            Kartendialog, Methodik, Base-UI-Dialog
 src/assets/maps/           Lokale Landesumrisse und Quellenangaben
 src/lib/                   Stationskatalog, Datenformat, Cache und Statistik
 src/styles/                Styles und übernommene Styles mit Lizenz

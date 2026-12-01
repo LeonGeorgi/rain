@@ -1,8 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {StationMapDialog} from '@/components/StationMapDialog';
 import {Methodology} from '@/components/Methodology';
-import {Tabs,TabsList,TabsTrigger} from '@/components/ui/tabs';
-import {Checkbox} from '@/components/ui/checkbox';
 import {analyze,availableYears,monthNames,monthTicks,stationToday} from '@/lib/rain';
 import {countries,stations,providerNames} from '@/lib/stations';
 import type {Dataset} from '@/lib/datasets';
@@ -169,12 +167,10 @@ export default function App(){
        <button type="button" aria-label="Next year" disabled={busy||yearIndex<=0} onClick={()=>setRequestedYear(yearOptions[yearIndex-1])}>+</button>
       </div>
      </div>
-     <Tabs value={mode} onValueChange={v=>setMode(v as typeof mode)}>
-      <TabsList aria-label="Chart view">
-       <TabsTrigger value="cumulative">Cumulative</TabsTrigger>
-       <TabsTrigger value="gaussian">Daily trend</TabsTrigger>
-      </TabsList>
-     </Tabs>
+     <div className="view-controls" role="group" aria-label="Chart view">
+      <button aria-pressed={mode==='cumulative'} onClick={()=>setMode('cumulative')}>Cumulative</button>
+      <button aria-pressed={mode==='gaussian'} onClick={()=>setMode('gaussian')}>Daily trend</button>
+     </div>
      <div className="reference">
       <label htmlFor="reference">Reference</label>
       <select id="reference" aria-label="Select historical reference period" value={reference} onChange={event=>setReference(event.target.value as typeof reference)}>
@@ -204,12 +200,12 @@ export default function App(){
       <div className="band-controls" role="group" aria-label="Historical distribution">
        {[['50','50%'],['90','90%'],['range','Min–Max']].map(([key,label])=>(
         <label className="legend-check" key={key}>
-         <Checkbox checked={bands.includes(key)} onCheckedChange={()=>toggle(key)}/>
+         <input type="checkbox" checked={bands.includes(key)} onChange={()=>toggle(key)}/>
          <span className={`swatch swatch-${key}`}/>{label}
         </label>
        ))}
       </div>
-      <label className="legend-check comparison-toggle"><Checkbox checked={compare} onCheckedChange={v=>setCompare(v===true)}/>Comparison years</label>
+      <label className="legend-check comparison-toggle"><input type="checkbox" checked={compare} onChange={event=>setCompare(event.target.checked)}/>Comparison years</label>
      </div>
      {compare&&topYears.length>0&&(
       <div className="comparison-legend">

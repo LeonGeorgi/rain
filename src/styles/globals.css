@@ -1,27 +1,12 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "./vendor/shadcn-tailwind-4.13.0.css";
-
 :root {
   color-scheme: light dark;
   --background: #fff;
   --foreground: #292d30;
-  --card: #fff;
-  --card-foreground: #292d30;
-  --popover: #fff;
-  --popover-foreground: #292d30;
   --primary: #334d5c;
-  --primary-foreground: #fff;
-  --secondary: #f3f4f4;
-  --secondary-foreground: #292d30;
   --muted: #f3f4f4;
   --muted-foreground: #666b70;
-  --accent: #f3f4f4;
-  --accent-foreground: #292d30;
-  --destructive: #b13c30;
   --border: #dedfe0;
   --input: #b5b9bc;
-  --ring: #334d5c;
   --rain-current: #b9502b;
   --rain-grid: #e7e8e9;
   --rain-band-50: #cdd3d7;
@@ -39,29 +24,17 @@
   --map-hover: #f5f7f8;
   --map-selected: #a54425;
   --map-backdrop: #20262c55;
-  --radius: .2rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #171b1f;
     --foreground: #e5e9ec;
-    --card: #171b1f;
-    --card-foreground: #e5e9ec;
-    --popover: #171b1f;
-    --popover-foreground: #e5e9ec;
     --primary: #adc9da;
-    --primary-foreground: #171b1f;
-    --secondary: #252c32;
-    --secondary-foreground: #e5e9ec;
     --muted: #252c32;
     --muted-foreground: #a5afb7;
-    --accent: #252c32;
-    --accent-foreground: #e5e9ec;
-    --destructive: #f58a7e;
     --border: #3b444c;
     --input: #7d8993;
-    --ring: #adc9da;
     --rain-current: #f29a72;
     --rain-grid: #30383f;
     --rain-band-50: #52616d;
@@ -82,10 +55,12 @@
   }
 }
 
-@theme inline{--color-background:var(--background);--color-foreground:var(--foreground);--color-card:var(--card);--color-card-foreground:var(--card-foreground);--color-popover:var(--popover);--color-popover-foreground:var(--popover-foreground);--color-primary:var(--primary);--color-primary-foreground:var(--primary-foreground);--color-secondary:var(--secondary);--color-secondary-foreground:var(--secondary-foreground);--color-muted:var(--muted);--color-muted-foreground:var(--muted-foreground);--color-accent:var(--accent);--color-accent-foreground:var(--accent-foreground);--color-destructive:var(--destructive);--color-border:var(--border);--color-input:var(--input);--color-ring:var(--ring);--radius-md:var(--radius);--radius-lg:var(--radius)}
 
 
 * { box-sizing: border-box; }
+h1, h2, h3, p { margin: 0; }
+button { padding: 0; border: 0; background: transparent; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 body {
   margin: 0;
   background: var(--background);
@@ -102,7 +77,7 @@ a { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 button, select { font: inherit; }
 select { color: var(--foreground); }
-button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, svg:focus-visible, [data-slot=checkbox]:focus-visible {
+button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible, svg:focus-visible, input:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 4px;
 }
@@ -141,8 +116,8 @@ button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visib
   font-size: 18px;
 }
 .year-controls button:hover:not(:disabled) { background: var(--muted); }
-.toolbar [data-slot=tabs-list] { display: flex; align-items: center; padding: 0; gap: 20px; height: 36px; border-radius: 0; }
-.toolbar [data-slot=tabs-trigger] {
+.view-controls { display: flex; align-items: center; padding: 0; gap: 20px; height: 36px; border-radius: 0; }
+.view-controls button {
   position: relative;
   white-space: nowrap;
   background: transparent;
@@ -154,8 +129,8 @@ button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visib
   color: var(--muted-foreground);
   box-shadow: none;
 }
-.toolbar [data-slot=tabs-trigger][data-active] { color: var(--foreground); font-weight: 600; }
-.toolbar [data-slot=tabs-trigger][data-active]::after { content: ""; position: absolute; background: currentColor; left: 0; right: 0; bottom: -1px; height: 2px; }
+.view-controls button[aria-pressed=true] { color: var(--foreground); font-weight: 600; }
+.view-controls button[aria-pressed=true]::after { content: ""; position: absolute; background: currentColor; left: 0; right: 0; bottom: -1px; height: 2px; }
 
 .plot-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 14px 0 16px; }
 .plot-meta p { color: var(--muted-foreground); font-size: 12px; margin: 0; }
@@ -195,8 +170,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visib
 .current-year { font-weight: 600; color: var(--rain-current); }
 .current-year i { height: 3px; }
 .legend-check { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; min-height: 28px; }
-.legend-check [data-slot=checkbox] { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 14px; height: 14px; border: 1px solid var(--input); border-radius: 2px; box-shadow: none; }
-.legend-check [data-slot=checkbox][data-checked] { background: var(--background); color: var(--foreground); border-color: var(--input); }
+.legend-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--foreground); }
 .swatch { display: inline-block; width: 14px; height: 10px; }
 .swatch-50 { background: var(--rain-band-50); }
 .swatch-90 { background: var(--rain-band-90); border: 1px solid var(--border); }
@@ -227,7 +201,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visib
 @media (max-width: 1100px) {
   .toolbar { flex-wrap: wrap; gap: 12px 24px; }
   .reference { margin-left: 0; }
-  .toolbar [data-slot=tabs] { margin-left: auto; }
+  .view-controls { margin-left: auto; }
   .comparison-toggle { margin-left: 0; }
 }
 @media (max-width: 600px) {
@@ -238,9 +212,9 @@ button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visib
   .year-controls { width: 190px; }
   .toolbar .year-controls select { flex: 1; width: 0; }
   .year-controls button { width: 38px; height: 38px; }
-  .toolbar [data-slot=tabs] { order: 1; margin: 0; width: 100%; }
-  .toolbar [data-slot=tabs-list] { width: 100%; gap: 24px; justify-content: flex-start; }
-  .toolbar [data-slot=tabs-trigger] { flex: 0 1 auto; min-height: 36px; font-size: 14px; }
+  .view-controls { order: 1; margin: 0; width: 100%; }
+  .view-controls { width: 100%; gap: 24px; justify-content: flex-start; }
+  .view-controls button { flex: 0 1 auto; min-height: 36px; font-size: 14px; }
   .plot-meta { padding: 10px 0 14px; gap: 4px 16px; flex-wrap: wrap; }
   .export-buttons { margin-left: auto; gap: 18px; }
   .export-buttons button { min-height: 32px; }
