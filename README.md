@@ -83,8 +83,8 @@ Datenbasis der deutschen Auswertungen: Deutscher Wetterdienst, Climate Data Cent
 ## Struktur und Prüfung
 
 ```text
-src/App.tsx                Oberfläche, Diagramm und Datenladeablauf
-src/components/            Kartendialog, Methodik, Base-UI-Dialog
+src/App.tsx                Oberfläche, Exporte und Datenladeablauf
+src/components/            Diagramm, Kartendialog und Methodik
 src/assets/maps/           Lokale Landesumrisse und Quellenangaben
 src/lib/                   Stationskatalog, Datenformat, Cache und Statistik
 src/styles/                Styles und übernommene Styles mit Lizenz
