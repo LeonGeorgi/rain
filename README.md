@@ -14,7 +14,7 @@ pnpm build
 pnpm preview
 ```
 
-Vite startet lokal auf `http://localhost:5173`; die Vorschau des Produktionsbuilds auf `http://localhost:4173`. Der statische Build liegt in `dist/`. React 19, Vite 8 und TypeScript 6 verwenden eine gemeinsame TypeScript-Konfiguration. Die Vite-Konfiguration enthält die React-Plugin und den Alias `@/` für `src/`.
+Vite startet lokal auf `http://localhost:5173`; die Vorschau des Produktionsbuilds auf `http://localhost:4173`. Der statische Build liegt in `dist/`.
 
 ## Oberfläche
 
