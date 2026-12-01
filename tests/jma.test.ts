@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCSV, endpoint } from "../scripts/jma.ts";
-import { makeDataset as createDataset, assertNoRegression } from "../scripts/dataset.ts";
+import { makeDataset as createDataset, assertNoRegression, fillDays } from "../scripts/dataset.ts";
 function makeDataset(id: string, from: string, to: string, rows: Row[], fetchedAt: string) {
   return createDataset(id, from, to, rows, fetchedAt, endpoint);
 }
@@ -82,4 +82,41 @@ test("updates reuse history and a failed station leaves all published files unch
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("unchanged re-fetches preserve published files, while corrections and metadata changes are published", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "rain-unchanged-"));
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  const station = {...stations.find(station => station.provider === 'ghcn')!, historyStart: '2025-12-30'};
+  let amount = 1, source = 'https://example.com/archive';
+  const options = {directory, selectedStations: [station], fetchGlobalData: async (_station: typeof station, bounds: ReturnType<typeof dateBounds>, now: Date) => {
+    const data = (from: string, to: string) => createDataset(station.id, from, to,
+      fillDays([], from, to).map(([date]): Row => [date, date < '2026-01-01' ? 1 : amount, 1, '  W']), now.toISOString(), source);
+    return {history: data(station.historyStart, bounds.historyEnd), current: data(bounds.currentStart, bounds.yesterday)};
+  }};
+  const files = ['stations.json', `${station.id}/history.json`, `${station.id}/current.json`];
+  const contents = () => Promise.all(files.map(file => readFile(join(directory, file), 'utf8')));
+  const first = await updateData({...options, now: new Date('2026-01-04T00:00:00Z')});
+  const original = await contents();
+  const same = await updateData({...options, now: new Date('2026-01-04T01:00:00Z')});
+  assert.deepEqual(await contents(), original);
+  assert.deepEqual(same, first);
+
+  amount = 2;
+  await updateData({...options, now: new Date('2026-01-04T02:00:00Z')});
+  const corrected = await contents();
+  assert.equal(corrected[1], original[1]);
+  assert.notEqual(corrected[2], original[2]);
+  assert.equal(JSON.parse(corrected[2]).rows[0][1], 2);
+
+  const renamed = await updateData({...options, selectedStations: [{...station, name: 'Renamed station'}], now: new Date('2026-01-04T03:00:00Z')});
+  assert.equal(renamed.stations[0].name, 'Renamed station');
+  assert.deepEqual((await contents()).slice(1), corrected.slice(1));
+
+  source = 'https://example.com/corrected-archive';
+  await updateData({...options, now: new Date('2026-01-04T04:00:00Z')});
+  const changedSource = await contents();
+  assert.equal(JSON.parse(changedSource[1]).revision, JSON.parse(corrected[1]).revision);
+  assert.equal(JSON.parse(changedSource[1]).source, source);
 });

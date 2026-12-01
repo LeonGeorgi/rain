@@ -62,7 +62,7 @@ export async function updateData({
     console.log(`Updating ${station.name} (${station.id})`);
     const previousHistory = await readDataset(directory, station.id, "history");
     const previousCurrent = await readDataset(directory, station.id, "current");
-    const { history, current } = await fetchWithoutRegression({
+    let { history, current } = await fetchWithoutRegression({
       station, previous: { history: previousHistory, current: previousCurrent }, diagnosticsDirectory, waitBeforeRetry,
       fetchData: async () => {
         let history: Dataset;
@@ -98,14 +98,23 @@ export async function updateData({
         return { history, current };
       },
     });
-    pending.set(`${station.id}/history.json`, history);
-    pending.set(`${station.id}/current.json`, current);
+    // Keep publication metadata stable when an upstream re-fetch changes nothing.
+    if (history.revision === previousHistory?.revision && history.source === previousHistory.source) history = previousHistory;
+    if (current.revision === previousCurrent?.revision && current.source === previousCurrent.source) current = previousCurrent;
+    if (history !== previousHistory) pending.set(`${station.id}/history.json`, history);
+    if (current !== previousCurrent) pending.set(`${station.id}/current.json`, current);
     manifest.stations.push({
       id: station.id, name: station.name, jp: station.jp,
       history: reference(history, "history"), current: reference(current, "current"),
       coverage: summarizeCoverage(current.rows, station.provider),
     });
   }
+  const previousManifest: StationManifest | null = JSON.parse(await readFile(resolve(directory, "stations.json"), "utf8").catch(error => {
+    if (error.code === "ENOENT") return "null";
+    throw error;
+  }));
+  if (!pending.size && previousManifest && JSON.stringify({ ...manifest, updatedAt: previousManifest.updatedAt }) === JSON.stringify(previousManifest)) return { ...manifest, updatedAt: previousManifest.updatedAt };
+
   // Nothing is written until every station has passed validation. The manifest
   // is published last; the workflow commits only after this command succeeds.
   for (const [name, data] of pending) {

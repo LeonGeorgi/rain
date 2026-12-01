@@ -70,7 +70,7 @@ Der JMA-Import erfolgt in historischen Blöcken von höchstens 30 Jahren; der DW
 
 ## Veröffentlichung nach Datenupdates
 
-Der Datenjob prüft die Dateien, erzeugt einen Commit und pusht ihn ohne Force-Push. Änderungen auf `main` während eines Imports können deshalb einen Konflikt verursachen; dann den Workflow erneut starten. Daten werden nicht stillschweigend über fremde Änderungen geschrieben.
+Der Datenjob prüft die Dateien und schreibt nur geänderte Datensätze. Identische Inhalte behalten ihren bisherigen Abrufzeitpunkt; das Manifest bleibt ohne Inhalts- oder Metadatenänderung unverändert. Nur bei Änderungen erzeugt der Job einen Commit, pusht ihn ohne Force-Push und startet das Deployment. Änderungen auf `main` während eines Imports können deshalb einen Konflikt verursachen; dann den Workflow erneut starten. Daten werden nicht stillschweigend über fremde Änderungen geschrieben.
 
 Commits mit `GITHUB_TOKEN` starten üblicherweise keinen weiteren Push-Workflow. Deshalb ruft der Datenworkflow den Pages-Workflow nach dem erfolgreichen Push ausdrücklich auf. Dieser baut den aktuellen Stand von `main`. Scheitert der Build, bleiben die Daten im Repository gesichert und die vorherige Website online. Der Pages-Workflow kann nach der Fehlerbehebung manuell erneut gestartet werden.
 

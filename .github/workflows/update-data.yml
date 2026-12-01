@@ -22,6 +22,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -55,6 +57,7 @@ jobs:
       - name: Summarize station coverage
         run: pnpm data:coverage >> "$GITHUB_STEP_SUMMARY"
       - name: Save the validated data in Git
+        id: commit
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -62,11 +65,13 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m 'Update published weather measurements'
             git push origin HEAD
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
   # GITHUB_TOKEN commits do not trigger another push workflow. Invoke the
   # deployment explicitly; it builds the latest main after the data push.
   deploy:
+    if: needs.update.outputs.changed == 'true'
     permissions:
       contents: read
       pages: write
